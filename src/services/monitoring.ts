@@ -21,7 +21,7 @@ const MONITORING_STATE_EVENT = "monitoring://state";
 
 let started = false;
 let watching = false;
-let unlisteners: UnlistenFn[] = [];
+const unlisteners: UnlistenFn[] = [];
 
 /**
  * Connects to the engine once per page load. Safe to call repeatedly: a
