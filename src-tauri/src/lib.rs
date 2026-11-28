@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_window_state::{StateFlags, WindowExt};
 use tm_core::benchmarks::coordinator::Coordinator;
 use tm_core::models::MonitoringState;
@@ -90,7 +90,13 @@ pub fn run() {
 
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 if s.remember_window {
-                    let _ = window.restore_state(StateFlags::all());
+                    // Launch-minimized must win over a previously visible restore.
+                    let flags = if s.launch_minimized {
+                        StateFlags::all() - StateFlags::VISIBLE
+                    } else {
+                        StateFlags::all()
+                    };
+                    let _ = window.restore_state(flags);
                 }
                 if !s.launch_minimized {
                     desktop::show_main_window(app.handle());
@@ -101,6 +107,7 @@ pub fn run() {
                 } else {
                     // Starts hidden in the tray; if the desktop has none (stock
                     // GNOME), show the window instead of stranding it.
+                    hide_main_window(app.handle());
                     desktop::show_window_if_no_tray(app.handle().clone());
                 }
             }
@@ -143,6 +150,9 @@ pub fn run() {
                     state.visibility.set(visible);
                     if visible && !was {
                         let _ = state.engine.refresh_now();
+                        // Document visibilitychange can miss some Wayland
+                        // minimize/restore paths; the UI catches up on this.
+                        let _ = app.emit_to(MAIN_WINDOW, desktop::WINDOW_VISIBLE_EVENT, true);
                     }
                 }
                 _ => {}

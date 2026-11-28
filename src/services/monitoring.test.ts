@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   setMonitoringState: vi.fn(),
   refreshNow: vi.fn(),
 }));
+const listen = vi.hoisted(() => vi.fn(async () => vi.fn()));
+vi.mock("@tauri-apps/api/event", () => ({ listen }));
 vi.mock("@/services/ipc", async (orig) => ({
   ...(await orig<typeof import("@/services/ipc")>()),
   isBackendAvailable: () => true,
@@ -52,7 +54,8 @@ describe("startMonitoring", () => {
 
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(api.subscribeMetrics).toHaveBeenCalledTimes(2));
-    expect(api.getHistory).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(api.getHistory).toHaveBeenCalledTimes(2));
+    expect(api.getMonitoringState).toHaveBeenCalledTimes(2);
   });
 
   it("allows a retry when it fails before subscribing", async () => {

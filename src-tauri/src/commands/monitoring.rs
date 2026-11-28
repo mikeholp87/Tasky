@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, Runtime, State, Webview};
 
-use crate::desktop::{WindowVisibility, update_pause_label};
+use crate::desktop::{WindowVisibility, emit_monitoring_state, update_pause_label};
 use crate::state::AppState;
 use tm_core::errors::{AppError, AppResult};
 use tm_core::models::{
@@ -109,6 +109,7 @@ pub async fn set_monitoring_state<R: Runtime>(
             )?;
         }
         update_pause_label(&app, paused);
+        emit_monitoring_state(&app, result);
         Ok(result)
     })
     .await

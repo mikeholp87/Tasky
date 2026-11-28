@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { backend, isBackendAvailable, toAppError } from "@/services/ipc";
+import { useMetricsStore } from "@/stores/metricsStore";
 import { toast } from "@/stores/toastStore";
 import type { Settings, ThemePreference as GeneratedTheme } from "@/types";
 
@@ -59,7 +60,14 @@ async function save(): Promise<void> {
   } catch (e) {
     // Roll back to what the backend last accepted, unless a newer edit is
     // already on its way (its own save will report and roll back if needed).
-    if (edits === sent) useSettingsStore.setState(lastSaved);
+    if (edits === sent) {
+      useSettingsStore.setState(lastSaved);
+      // Settings → interval also updates metricsStore optimistically; keep them aligned.
+      const { monitoring, setMonitoring } = useMetricsStore.getState();
+      if (monitoring.intervalMs !== lastSaved.refreshIntervalMs) {
+        setMonitoring({ ...monitoring, intervalMs: lastSaved.refreshIntervalMs });
+      }
+    }
     toast.error(`Settings were not saved: ${toAppError(e).message}`);
   }
 }

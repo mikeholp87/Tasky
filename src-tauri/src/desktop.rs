@@ -10,14 +10,18 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
-use tm_core::models::MetricsTick;
+use tm_core::models::{MetricsTick, MonitoringState};
 use tm_core::monitoring::TickSink;
 
 use crate::state::AppState;
 
 pub const MAIN_WINDOW: &str = "main";
+/// Fired when the main window becomes visible after being hidden or minimized.
+pub const WINDOW_VISIBLE_EVENT: &str = "window://visible";
+/// Fired whenever monitoring pause/interval state changes (tray or UI).
+pub const MONITORING_STATE_EVENT: &str = "monitoring://state";
 const TRAY_UPDATE_MS: u64 = 2_000;
 
 /// Whether the main window is currently shown. Ticks are only serialized for
@@ -283,6 +287,7 @@ fn toggle_pause<R: Runtime>(app: &AppHandle<R>) {
     s.paused = !s.paused;
     if state.engine.set_state(s).is_ok() {
         update_pause_label(app, s.paused);
+        emit_monitoring_state(app, s);
     }
 }
 
@@ -294,6 +299,10 @@ pub fn update_pause_label<R: Runtime>(app: &AppHandle<R>, paused: bool) {
             "Pause monitoring"
         });
     }
+}
+
+pub fn emit_monitoring_state<R: Runtime>(app: &AppHandle<R>, state: MonitoringState) {
+    let _ = app.emit_to(MAIN_WINDOW, MONITORING_STATE_EVENT, state);
 }
 
 /// Receives every tick (no JSON): throttled tray summary and alert

@@ -1,3 +1,4 @@
+import { startMonitoring } from "@/services/monitoring";
 import { useMetricsStore } from "@/stores/metricsStore";
 import { EmptyState } from "./EmptyState";
 
@@ -19,7 +20,18 @@ export function ConnectionNotice() {
     );
   }
   if (status === "error") {
-    return <EmptyState title="Unable to start monitoring">{error?.message}</EmptyState>;
+    return (
+      <EmptyState title="Unable to start monitoring">
+        <p>{error?.message}</p>
+        <button
+          type="button"
+          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-sm text-accent-fg"
+          onClick={() => void startMonitoring()}
+        >
+          Retry
+        </button>
+      </EmptyState>
+    );
   }
   return <EmptyState title="Collecting first sample…" />;
 }

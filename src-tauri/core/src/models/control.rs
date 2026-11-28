@@ -22,13 +22,10 @@ impl ProcessAction {
         matches!(self, Self::Terminate | Self::ForceKill | Self::Suspend)
     }
 
-    /// Actions the user confirms in a native dialog. Only restoring normal
-    /// priority is exempt: an unprivileged user cannot undo a lowered
-    /// priority, and resuming can restart work that was stopped on purpose.
+    /// Actions the user confirms in a native dialog. Every control action
+    /// asks once so a compromised webview cannot silently mutate processes.
     pub fn needs_confirmation(self) -> bool {
-        self != Self::SetPriority {
-            priority: PriorityLevel::Normal,
-        }
+        true
     }
 }
 
@@ -37,10 +34,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_restoring_normal_priority_skips_confirmation() {
+    fn every_process_action_needs_confirmation() {
         for priority in [
             PriorityLevel::Idle,
             PriorityLevel::BelowNormal,
+            PriorityLevel::Normal,
             PriorityLevel::AboveNormal,
             PriorityLevel::High,
         ] {
@@ -54,12 +52,6 @@ mod tests {
         ] {
             assert!(action.needs_confirmation(), "{action:?}");
         }
-        assert!(
-            !ProcessAction::SetPriority {
-                priority: PriorityLevel::Normal
-            }
-            .needs_confirmation()
-        );
     }
 }
 

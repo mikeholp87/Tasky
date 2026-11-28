@@ -35,9 +35,15 @@ pub fn perform_action(
         ProcessAction::ForceKill => libc::SIGKILL,
         ProcessAction::Suspend => libc::SIGSTOP,
         ProcessAction::Resume => libc::SIGCONT,
-        // shortcut: Linux has no pidfd priority API; the live check narrows,
-        // but cannot eliminate, the setpriority PID race. See docs/archive/security-2026-11-03/SECURITY_AUDIT.md.
-        ProcessAction::SetPriority { priority } => return set_priority(pid, priority),
+        // Linux has no pidfd priority API. Re-check identity around setpriority
+        // so a reused PID between the earlier with_process and the syscall is
+        // less likely to receive the nice change. See SECURITY_AUDIT.md.
+        ProcessAction::SetPriority { priority } => {
+            crate::platform::verify_identity(pid, start_time)?;
+            set_priority(pid, priority)?;
+            crate::platform::verify_identity(pid, start_time)?;
+            return Ok(());
+        }
     };
     let send = |sig: libc::c_int| {
         // SAFETY: fd is live; null siginfo and zero flags request an ordinary signal.

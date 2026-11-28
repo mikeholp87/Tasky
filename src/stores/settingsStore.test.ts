@@ -33,6 +33,22 @@ describe("settings store saving", () => {
     expect(updateSettings.mock.calls[0]?.[0].compactTable).toBe(true);
   });
 
+  it("rolls the metrics interval back when a settings save fails", async () => {
+    const { useMetricsStore } = await import("./metricsStore");
+    useMetricsStore.setState({
+      monitoring: { paused: false, intervalMs: 1000 },
+    });
+    updateSettings.mockRejectedValueOnce({ kind: "systemQueryFailed", message: "disk full" });
+
+    useSettingsStore.getState().update({ refreshIntervalMs: 500 });
+    useMetricsStore.getState().setMonitoring({ paused: false, intervalMs: 500 });
+    await vi.advanceTimersByTimeAsync(300);
+    await vi.runAllTimersAsync();
+
+    expect(useSettingsStore.getState().refreshIntervalMs).toBe(1000);
+    expect(useMetricsStore.getState().monitoring.intervalMs).toBe(1000);
+  });
+
   it("a failed save does not discard an edit made while it was in flight", async () => {
     let fail: (e: unknown) => void = () => {};
     updateSettings.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));

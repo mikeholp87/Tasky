@@ -2,6 +2,7 @@
  * Monitoring lifecycle and controls. Keeps backend coordination out of React
  * components: components call these functions and read the stores.
  */
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useActivityStore } from "@/stores/activityStore";
 import { useAlertStore } from "@/stores/alertStore";
 import { useMetricsStore } from "@/stores/metricsStore";
@@ -15,7 +16,12 @@ import { loadSettings } from "./settings";
 /** Seconds of history fetched at startup (the longest chart range). */
 const BACKFILL_SECONDS = 3_600;
 
+const WINDOW_VISIBLE_EVENT = "window://visible";
+const MONITORING_STATE_EVENT = "monitoring://state";
+
 let started = false;
+let watching = false;
+let unlisteners: UnlistenFn[] = [];
 
 /**
  * Connects to the engine once per page load. Safe to call repeatedly: a
@@ -80,8 +86,8 @@ function onTick(incoming: MetricsTick): void {
     usePerfStore.getState().record(ingested - start, performance.now() - start),
   );
   if (tick.alerts.length > 0) {
-    useAlertStore.getState().add(tick.alerts);
-    for (const alert of tick.alerts) toast.info(`${alert.ruleName}: ${alert.message}`);
+    const added = useAlertStore.getState().add(tick.alerts);
+    for (const alert of added) toast.info(`${alert.ruleName}: ${alert.message}`);
   }
   if (tick.activity.length > 0) useActivityStore.getState().add(tick.activity);
 }
@@ -109,10 +115,26 @@ function withMockProcesses(tick: MetricsTick): MetricsTick {
  * while the webview was suspended) and fill the gap from history.
  */
 function watchVisibility(): void {
+  if (watching) return;
+  watching = true;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     void catchUpAfterShow();
   });
+  // Backend focus/resize path covers Wayland cases where document visibility
+  // never flips. Failures here leave the document listener as the fallback.
+  void listen(WINDOW_VISIBLE_EVENT, () => {
+    void catchUpAfterShow();
+  }).then(
+    (unlisten) => unlisteners.push(unlisten),
+    () => {},
+  );
+  void listen<MonitoringState>(MONITORING_STATE_EVENT, (e) => {
+    useMetricsStore.getState().setMonitoring(e.payload);
+  }).then(
+    (unlisten) => unlisteners.push(unlisten),
+    () => {},
+  );
 }
 
 async function catchUpAfterShow(): Promise<void> {
@@ -122,6 +144,11 @@ async function catchUpAfterShow(): Promise<void> {
     if (latest) useMetricsStore.getState().ingestTick(latest);
   } catch {
     // Backfill below still runs; the next show can retry the channel.
+  }
+  try {
+    useMetricsStore.getState().setMonitoring(await backend.getMonitoringState());
+  } catch {
+    /* ignore */
   }
   try {
     useMetricsStore.getState().backfillHistory(await backend.getHistory(BACKFILL_SECONDS));

@@ -198,7 +198,15 @@ Platform differences are documented in
 
 ### Release notes
 
-**0.1.16** (current)
+**0.1.17** (current)
+
+- **Reliability:** launch-minimized respects tray hide; metrics and pause state
+  resync when the window returns; monitoring startup can be retried; alerts no
+  longer duplicate after restore.
+- **Security:** every process action requires confirmation; Linux priority
+  changes re-check process identity around `setpriority`.
+
+**0.1.16**
 
 - **Linux:** work around a WebKitGTK freeze after long minimize on Wayland, and
   re-attach the metrics stream when the window becomes visible again.
