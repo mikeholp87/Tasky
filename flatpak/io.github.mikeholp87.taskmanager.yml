@@ -1,0 +1,127 @@
+# Flatpak manifest for Tasky (DRAFT, not yet built or submitted to Flathub).
+#
+# Offline dependency lists are generated from the lockfiles, not hand-written:
+#   flatpak-cargo-generator.py ../src-tauri/Cargo.lock -o cargo-sources.json
+#   flatpak-node-generator npm ../package-lock.json -o generated-sources.json
+# (tools: https://github.com/flatpak/flatpak-builder-tools). Regenerate both
+# whenever Cargo.lock or package-lock.json changes.
+#
+# Local test build, from this directory (swap the `tasky` git source below for
+# `{type: dir, path: ..}` to build the working tree instead of the tag):
+#   flatpak-builder --user --install --force-clean build-dir io.github.mikeholp87.taskmanager.yml
+#   flatpak run io.github.mikeholp87.taskmanager
+app-id: io.github.mikeholp87.taskmanager
+runtime: org.gnome.Platform # ships WebKitGTK 4.1 and GTK 3, which Tauri 2 needs
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+command: tasky
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # Avoid WebKitGTK DMABUF freezes after long minimize on Wayland.
+  - --env=WEBKIT_DISABLE_DMABUF_RENDERER=1
+  # WebKitGTK rendering, and the GPU benchmark (wgpu on Vulkan).
+  - --device=dri
+  # The internet speed benchmark (one fixed HTTPS host).
+  - --share=network
+  # Tray icon (libayatana-appindicator talks to the StatusNotifier watcher).
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  # Volumes page: udisks mount/unmount/power-off.
+  - --system-talk-name=org.freedesktop.UDisks2
+  # TODO(sandbox): see "Sandbox limits" in flatpak/README.md. Without this the
+  # app sees only its own sandbox, not the host's processes or services.
+  # - --talk-name=org.freedesktop.Flatpak
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin
+  env:
+    CARGO_HOME: /run/build/tasky/cargo
+    CARGO_NET_OFFLINE: 'true'
+    # flatpak-node-generator's offline npm cache layout.
+    XDG_CACHE_HOME: /run/build/tasky/flatpak-node/cache
+    npm_config_cache: /run/build/tasky/flatpak-node/npm-cache
+    npm_config_offline: 'true'
+
+modules:
+  # The tray needs libayatana-appindicator3, which the GNOME runtime lacks.
+  # Tauri loads it at run time, so it must be present in /app/lib.
+  - name: libdbusmenu-gtk3
+    buildsystem: autotools
+    config-opts:
+      - --with-gtk=3
+      - --disable-dumper
+      - --disable-tests
+      - --disable-gtk-doc
+      - --disable-vala
+      - --enable-introspection=no
+    cleanup: [/include, /share/doc, /libexec, /lib/pkgconfig, '*.la']
+    sources:
+      - type: archive
+        url: https://launchpad.net/libdbusmenu/16.04/16.04.0/+download/libdbusmenu-16.04.0.tar.gz
+        sha256: b9cc4a2acd74509435892823607d966d424bd9ad5d0b00938f27240a1bfa878a
+
+  - name: ayatana-ido
+    buildsystem: cmake-ninja
+    config-opts: [-DENABLE_BINDINGS_MONO=NO, -DENABLE_INTROSPECTION=NO, -DENABLE_TESTS=NO, -DENABLE_VALA_BINDINGS=NO]
+    cleanup: [/include, /lib/pkgconfig, /share/vala]
+    sources:
+      - type: git
+        url: https://github.com/AyatanaIndicators/ayatana-ido.git
+        tag: 0.10.4
+        commit: f98c526da8c6f27ee0edf62b38d9d673f5b97c02
+
+  - name: libayatana-indicator
+    buildsystem: cmake-ninja
+    config-opts: [-DENABLE_TESTS=NO, -DENABLE_LOADER=NO]
+    cleanup: [/include, /lib/pkgconfig, /libexec]
+    sources:
+      - type: git
+        url: https://github.com/AyatanaIndicators/libayatana-indicator.git
+        tag: 0.9.4
+        commit: 0745dd906f491e6b4bec487f4e4525870e6773b5
+
+  - name: libayatana-appindicator
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DENABLE_BINDINGS_MONO=NO
+      - -DENABLE_BINDINGS_VALA=NO
+      - -DENABLE_GTKDOC=NO
+      - -DENABLE_TESTS=NO
+    cleanup: [/include, /lib/pkgconfig, /share/vala]
+    sources:
+      - type: git
+        url: https://github.com/AyatanaIndicators/libayatana-appindicator.git
+        tag: 0.5.94
+        commit: b78c862eed082481f6be598edfdb936f4ca20381
+
+  - name: tasky
+    buildsystem: simple
+    build-commands:
+      - npm ci --offline
+      - npm run build
+      # `tauri build` would add this feature; plain cargo needs it so the
+      # frontend in dist/ is embedded instead of loaded from the dev server.
+      - cargo build --release --offline --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      # Cargo names the binary after the package; the .deb renames it to `tasky`.
+      - install -Dm755 src-tauri/target/release/taskmanager /app/bin/tasky
+      - install -Dm644 flatpak/io.github.mikeholp87.taskmanager.desktop -t /app/share/applications
+      - install -Dm644 flatpak/io.github.mikeholp87.taskmanager.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/io.github.mikeholp87.taskmanager.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.mikeholp87.taskmanager.png
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.mikeholp87.taskmanager.png
+      - install -Dm644 src-tauri/linux/tasky.1 /app/share/man/man1/tasky.1
+      - install -Dm644 LICENSE /app/share/licenses/io.github.mikeholp87.taskmanager/LICENSE
+      - install -Dm644 src-tauri/licenses/webpki-roots-CDLA-2.0.txt -t /app/share/licenses/io.github.mikeholp87.taskmanager
+    sources:
+      - type: git
+        url: https://github.com/mikeholp87/Tasky.git
+        tag: v0.1.9
+        commit: fb2ec385c5c50f88767195453de46b61e0a8be9e
+      - cargo-sources.json
+      - generated-sources.json

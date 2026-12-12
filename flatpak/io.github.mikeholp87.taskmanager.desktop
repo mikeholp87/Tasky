@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tasky
+GenericName=System Monitor
+Comment=Task manager and system monitor
+Exec=tasky
+Icon=io.github.mikeholp87.taskmanager
+StartupWMClass=io.github.mikeholp87.taskmanager
+Terminal=false
+Categories=System;Monitor;
+Keywords=task;process;monitor;cpu;memory;performance;kill;

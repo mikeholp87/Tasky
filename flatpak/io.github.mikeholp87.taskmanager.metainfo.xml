@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mikeholp87.taskmanager</id>
+  <name>Tasky</name>
+  <summary>Task manager and system monitor</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.mikeholp87">
+    <name>Mike Holp</name>
+  </developer>
+  <description>
+    <p>
+      Watch processes, CPU, memory, storage and network in real time, and safely end,
+      suspend or reprioritize processes. Every disruptive action is confirmed first,
+      and all data stays on your computer.
+    </p>
+    <ul>
+      <li>Process list and tree with status colors, and a global search for ports and files</li>
+      <li>CPU, memory, storage and network history, plus GPU and temperature readouts</li>
+      <li>Services, startup programs and volumes in one place</li>
+      <li>Built-in disk, GPU and internet benchmarks</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.mikeholp87.taskmanager.desktop</launchable>
+  <url type="homepage">https://github.com/mikeholp87/Tasky</url>
+  <url type="bugtracker">https://github.com/mikeholp87/Tasky/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/mikeholp87/Tasky/v0.1.9/docs/screenshots/overview-dark.png</image>
+      <caption>Overview in the dark theme</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/mikeholp87/Tasky/v0.1.9/docs/screenshots/processes-light.png</image>
+      <caption>Processes in the light theme</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <provides>
+    <binary>tasky</binary>
+  </provides>
+  <releases>
+    <release version="0.1.9" date="2026-11-14" />
+  </releases>
+</component>
